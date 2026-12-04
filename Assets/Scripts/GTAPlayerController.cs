@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -41,6 +40,10 @@ public class GTAPlayerController : MonoBehaviour
 
     void Update()
     {
+        // Pause player movement, camera input, and cursor re-locking while shop is open
+        if (AccessShop.IsShopOpen)
+            return;
+
         if (cameraTransform == null || Keyboard.current == null)
             return;
 
@@ -118,7 +121,7 @@ public class GTAPlayerController : MonoBehaviour
 
     void LateUpdate()
     {
-        if (cameraTransform == null)
+        if (AccessShop.IsShopOpen || cameraTransform == null)
             return;
 
         Quaternion cameraRotation =

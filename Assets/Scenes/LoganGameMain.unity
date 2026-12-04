@@ -694,7 +694,15 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 2100000, guid: a1ce84f51ab1972499992c9e9269d2ac, type: 2}
     - target: {fileID: 9155895201301509158, guid: 9ebe52e144728574da036f2e98548961, type: 3}
+      propertyPath: m_Materials.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 9155895201301509158, guid: 9ebe52e144728574da036f2e98548961, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c6a2ef3dae947204aabdf17fdd662698, type: 2}
+    - target: {fileID: 9155895201301509158, guid: 9ebe52e144728574da036f2e98548961, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
       value: 
       objectReference: {fileID: 2100000, guid: c6a2ef3dae947204aabdf17fdd662698, type: 2}
     - target: {fileID: 9198868597185185242, guid: 9ebe52e144728574da036f2e98548961, type: 3}
@@ -4518,6 +4526,10 @@ MonoBehaviour:
   maxAmmo: 10
   currentAmmo: 10
   reloadTime: 2
+  burstBulletCount: 16
+  burstCooldown: 5
+  burstAmmoCost: 3
+  burstSpawnDistance: 1
   playerCamera: {fileID: 0}
   muzzleFlash: {fileID: 0}
   firePoint: {fileID: 0}

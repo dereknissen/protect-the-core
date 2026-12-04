@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.InputSystem;
 using TMPro;
@@ -22,6 +21,11 @@ public class GunController : MonoBehaviour
     public float burstCooldown = 5f;
     public int burstAmmoCost = 3;
     public float burstSpawnDistance = 1f;
+
+    [Header("Shop Upgrade Settings")]
+    public bool hasSpecialAbility = false;
+    [Tooltip("Leave unchecked to keep X burst available immediately. Check to require unlocking it in the shop.")]
+    public bool lockBurstUntilUnlocked = false;
 
     [Header("References")]
     public Camera playerCamera;
@@ -48,6 +52,10 @@ public class GunController : MonoBehaviour
 
     void Update()
     {
+        // Do not shoot, reload, or burst while the upgrade shop is open
+        if (AccessShop.IsShopOpen)
+            return;
+
         if (Keyboard.current != null)
         {
             if (Keyboard.current.rKey.wasPressedThisFrame)
@@ -65,7 +73,12 @@ public class GunController : MonoBehaviour
         if (Mouse.current == null || isReloading)
             return;
 
-        if (Mouse.current.leftButton.wasPressedThisFrame &&
+        // Single-click normally; hold-to-fire once Rapid Fire special ability is unlocked
+        bool fireInput = hasSpecialAbility
+            ? Mouse.current.leftButton.isPressed
+            : Mouse.current.leftButton.wasPressedThisFrame;
+
+        if (fireInput &&
             Cursor.lockState == CursorLockMode.Locked &&
             Time.time >= nextFireTime)
         {
@@ -85,6 +98,39 @@ public class GunController : MonoBehaviour
         }
     }
 
+    // --- Shop Upgrade Methods ---
+
+    public void UpgradeDamage(float amount)
+    {
+        damage += amount;
+        Debug.Log($"Gun damage upgraded to: {damage}");
+    }
+
+    public void UpgradeAmmoCapacity(int amount)
+    {
+        maxAmmo += amount;
+
+        if (!isReloading)
+        {
+            currentAmmo = maxAmmo;
+            UpdateAmmoUI();
+        }
+
+        Debug.Log($"Gun max ammo upgraded to: {maxAmmo}");
+    }
+
+    public void UnlockSpecialAbility()
+    {
+        if (hasSpecialAbility)
+            return;
+
+        hasSpecialAbility = true;
+        fireRate = Mathf.Max(0.05f, fireRate * 0.5f);
+        Debug.Log($"Special Ability Unlocked! Rapid Fire enabled (fireRate: {fireRate}).");
+    }
+
+    // --- Existing Gun Behavior ---
+
     void PlayGunSound()
     {
         if (gunAudioSource != null &&
@@ -98,6 +144,12 @@ public class GunController : MonoBehaviour
     {
         if (isReloading)
             return;
+
+        if (lockBurstUntilUnlocked && !hasSpecialAbility)
+        {
+            Debug.Log("Burst attack is locked! Unlock the Special Ability in the shop.");
+            return;
+        }
 
         if (Time.time < nextBurstTime)
         {

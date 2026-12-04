@@ -1,4 +1,3 @@
-
 using System.Collections;
 using UnityEngine;
 using TMPro;
@@ -44,6 +43,10 @@ public class GameManagerScript : MonoBehaviour
     public TMP_Text loseText;
     public GameObject replayButton;
 
+    [Header("Shop & Currency References")]
+    public PlayerCurrency playerCurrency;
+    public AccessShop accessShop;
+
     [Header("Med Pack Spawning")]
     public GameObject medPackPrefab;
     public Transform medPackSpawnPoints;
@@ -59,6 +62,15 @@ public class GameManagerScript : MonoBehaviour
     private bool isSpawning = false;
     private bool isTransitioningWave = false;
     private int enemiesStoppedThisWave = 0;
+
+    void Awake()
+    {
+        if (playerCurrency == null)
+            playerCurrency = GetComponent<PlayerCurrency>() ?? FindFirstObjectByType<PlayerCurrency>();
+
+        if (accessShop == null)
+            accessShop = GetComponent<AccessShop>() ?? FindFirstObjectByType<AccessShop>();
+    }
 
     void Start()
     {
@@ -106,6 +118,12 @@ public class GameManagerScript : MonoBehaviour
         isSpawning = false;
         isTransitioningWave = false;
         isPlaying = false;
+
+        if (accessShop != null)
+            accessShop.ResetShop();
+
+        if (playerCurrency != null)
+            playerCurrency.ResetCurrency();
 
         clearUIs();
         clearEnemies();
@@ -388,6 +406,11 @@ public class GameManagerScript : MonoBehaviour
         enemiesStopped++;
         enemiesStoppedThisWave++;
 
+        if (playerCurrency != null)
+        {
+            playerCurrency.AddCurrency(playerCurrency.currencyPerKill);
+        }
+
         updateWaveUI();
 
         Debug.Log(
@@ -459,6 +482,15 @@ public class GameManagerScript : MonoBehaviour
             wavePauseDuration
         );
 
+        if (winScreen != null)
+            winScreen.SetActive(false);
+
+        // Open the upgrade shop for 10-15 seconds between waves
+        if (accessShop != null)
+        {
+            yield return StartCoroutine(accessShop.OpenShopForWaveBreak());
+        }
+
         Time.timeScale = 1f;
 
         clearEnemies();
@@ -467,9 +499,6 @@ public class GameManagerScript : MonoBehaviour
         enemiesStoppedThisWave = 0;
 
         updateWaveUI();
-
-        if (winScreen != null)
-            winScreen.SetActive(false);
 
         if (hud != null)
             hud.SetActive(true);
@@ -497,6 +526,9 @@ public class GameManagerScript : MonoBehaviour
 
         StopAllCoroutines();
         isSpawning = false;
+
+        if (accessShop != null)
+            accessShop.CloseShop();
 
         Time.timeScale = 1f;
 
@@ -529,6 +561,9 @@ public class GameManagerScript : MonoBehaviour
 
         StopAllCoroutines();
         isSpawning = false;
+
+        if (accessShop != null)
+            accessShop.CloseShop();
 
         Time.timeScale = 1f;
 
