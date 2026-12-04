@@ -8,7 +8,7 @@ public class GameManagerScript : MonoBehaviour
     [Header("Game Settings")]
     public int maxLives = 3;
     public int enemiesToStop = 3;
-    public int totalWaves = 3;
+    public int totalWaves = 4;
 
     [Header("Game State")]
     public bool isPlaying;
@@ -20,6 +20,7 @@ public class GameManagerScript : MonoBehaviour
     public float startingEnemySpeed = 0.5f;
     public float speedIncreasePerWave = 0.25f;
     public float wavePauseDuration = 3f;
+    public float bossMovementSpeed = 0.5f;
 
     [Header("Enemy Spawning")]
     public Transform enemiesWrapper;
@@ -29,6 +30,7 @@ public class GameManagerScript : MonoBehaviour
     public GameObject greenZombiePrefab;
     public GameObject redZombiePrefab;
     public GameObject blueZombiePrefab;
+    public GameObject bossZombiePrefab;
 
     public float spawnDelay = 2f;
 
@@ -75,7 +77,7 @@ public class GameManagerScript : MonoBehaviour
             return;
         }
 
-        if (enemiesStoppedThisWave >= enemiesToStop &&
+        if (enemiesStoppedThisWave >= GetEnemiesRequiredForWave() &&
             !isTransitioningWave)
         {
             StartCoroutine(completeWave());
@@ -242,9 +244,19 @@ public class GameManagerScript : MonoBehaviour
         return true;
     }
 
+    int GetEnemiesRequiredForWave()
+    {
+        return currentWave == totalWaves ? 1 : enemiesToStop;
+    }
+
     // Determine which zombie should spawn
     GameObject GetZombiePrefab()
     {
+        if (currentWave == totalWaves)
+        {
+            return bossZombiePrefab;
+        }
+
         int zombieNumber = enemiesStoppedThisWave;
 
         // WAVE 1: All green zombies
@@ -328,6 +340,11 @@ public class GameManagerScript : MonoBehaviour
             startingEnemySpeed +
             ((currentWave - 1) * speedIncreasePerWave);
 
+        if (currentWave == totalWaves)
+        {
+            currentSpeed = bossMovementSpeed;
+        }
+
         EnemyFollowCore enemyFollow =
             newEnemy.GetComponent<EnemyFollowCore>();
 
@@ -375,7 +392,7 @@ public class GameManagerScript : MonoBehaviour
 
         Debug.Log(
             $"Wave {currentWave}: " +
-            $"{enemiesStoppedThisWave}/{enemiesToStop} defeated"
+            $"{enemiesStoppedThisWave}/{GetEnemiesRequiredForWave()} defeated"
         );
     }
 
@@ -383,13 +400,15 @@ public class GameManagerScript : MonoBehaviour
     {
         int enemiesRemaining = Mathf.Max(
             0,
-            enemiesToStop - enemiesStoppedThisWave
+            GetEnemiesRequiredForWave() - enemiesStoppedThisWave
         );
 
         if (currentWaveText != null)
         {
             currentWaveText.text =
-                $"WAVE {currentWave}/{totalWaves}";
+                currentWave == totalWaves
+                    ? $"BOSS WAVE {currentWave}/{totalWaves}"
+                    : $"WAVE {currentWave}/{totalWaves}";
         }
 
         if (enemiesRemainingText != null)

@@ -3067,7 +3067,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameManagerScript
   maxLives: 3
   enemiesToStop: 3
-  totalWaves: 3
+  totalWaves: 4
   isPlaying: 0
   enemiesStopped: 0
   health: 3
@@ -3075,11 +3075,13 @@ MonoBehaviour:
   startingEnemySpeed: 0.5
   speedIncreasePerWave: 0.25
   wavePauseDuration: 3
+  bossMovementSpeed: 0.5
   enemiesWrapper: {fileID: 1387794366}
   enemySpawnPoints: {fileID: 494981478}
   greenZombiePrefab: {fileID: 7525247038636464532, guid: 00ab1732015d47c49b45de894e11aac6, type: 3}
   redZombiePrefab: {fileID: 5380580810290460260, guid: c2de12aba4ead5d498511c31dbba9db3, type: 3}
   blueZombiePrefab: {fileID: 3521645914679945643, guid: 45a1f9db77134e94f99a88bfc6511fbe, type: 3}
+  bossZombiePrefab: {fileID: 8574796857005017771, guid: 3933999c95f8cc544a22542c684e9e38, type: 3}
   spawnDelay: 2
   hud: {fileID: 239579447}
   winScreen: {fileID: 2115549741}
