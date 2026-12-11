@@ -58,6 +58,8 @@ public class GameManagerScript : MonoBehaviour
     private bool isTransitioningWave = false;
     private int enemiesStoppedThisWave = 0;
 
+    public int coins = 0;
+
     void Start()
     {
         startGame();
@@ -114,6 +116,7 @@ public class GameManagerScript : MonoBehaviour
             currentMedPack = null;
         }
 
+        coins = 0;
         enemiesStopped = 0;
         enemiesStoppedThisWave = 0;
         health = maxLives;
@@ -172,6 +175,20 @@ public class GameManagerScript : MonoBehaviour
         }
     }
 
+    public void AddCoins(int amount)
+    {
+        coins += amount;
+        Debug.Log("Total coins: " + coins);
+    }
+
+    public bool SpendCoins(int amount)
+    {
+        if (amount <= 0 || coins < amount)
+            return false;
+
+        coins -= amount;
+        return true;
+    }
     void SpawnMedPack()
     {
         if (medPackPrefab == null)

@@ -254,7 +254,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyFollowCore
   core: {fileID: 0}
-  moveSpeed: 0.5
+  moveSpeed: 1
   stoppingDistance: 0.3
   faceCore: 1
   gameManagerScript: {fileID: 0}
@@ -306,7 +306,11 @@ MonoBehaviour:
     chance: 50
   - prefab: {fileID: 8183914595913997384, guid: 2ec60e5249de9f94fb50bc781871cf4b, type: 3}
     chance: 10
-  spawnHeight: 0.5
+  - prefab: {fileID: 8171070173267258791, guid: 3e44f2a659b355345a8faf981f1320bd, type: 3}
+    chance: 15
+  - prefab: {fileID: 1392139654667878725, guid: 875356fbf8237264e99ae60618a9de60, type: 3}
+    chance: 15
+  spawnHeight: 0
 --- !u!1 &6811099245815423674
 GameObject:
   m_ObjectHideFlags: 0
