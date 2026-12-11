@@ -1,6 +1,9 @@
 using System.Collections;
 using UnityEngine;
 using TMPro;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 public class GameManagerScript : MonoBehaviour
 {
@@ -81,6 +84,19 @@ public class GameManagerScript : MonoBehaviour
 
     void Update()
     {
+        bool escapePressed = false;
+#if ENABLE_INPUT_SYSTEM
+        escapePressed = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+#else
+        escapePressed = Input.GetKeyDown(KeyCode.Escape);
+#endif
+
+        if (escapePressed)
+        {
+            QuitGame();
+            return;
+        }
+
         if (!isPlaying)
             return;
 
@@ -536,6 +552,16 @@ public class GameManagerScript : MonoBehaviour
     {
         Debug.Log("Replay button clicked!");
         startGame();
+    }
+
+    public void QuitGame()
+    {
+        Debug.Log("Quitting game...");
+        Application.Quit();
+
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#endif
     }
 
     void playerWon()

@@ -585,7 +585,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 0}
+      - m_Target: {fileID: 1231948086}
         m_TargetAssemblyTypeName: GameManagerScript, Assembly-CSharp
         m_MethodName: replayButtonClicked
         m_Mode: 1
@@ -2745,7 +2745,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 0}
+      - m_Target: {fileID: 1231948086}
         m_TargetAssemblyTypeName: GameManagerScript, Assembly-CSharp
         m_MethodName: replayButtonClicked
         m_Mode: 1
@@ -4649,7 +4649,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Quit Game
+  m_text: Press ESC To Quit
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8c5a8aaebdefe5b4dba282978ea31447, type: 2}
   m_sharedMaterial: {fileID: 2956211450106853606, guid: 8c5a8aaebdefe5b4dba282978ea31447, type: 2}
