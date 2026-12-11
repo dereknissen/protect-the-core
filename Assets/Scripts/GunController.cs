@@ -27,6 +27,11 @@ public class GunController : MonoBehaviour
     [Tooltip("Leave unchecked to keep X burst available immediately. Check to require unlocking it in the shop.")]
     public bool lockBurstUntilUnlocked = false;
 
+    [Header("Golden Gun Upgrade")]
+    public GameObject basicPlayerModel;
+    public GameObject goldenPlayerModel;
+    public GameObject goldenBulletPrefab;
+
     [Header("References")]
     public Camera playerCamera;
     public ParticleSystem muzzleFlash;
@@ -126,7 +131,21 @@ public class GunController : MonoBehaviour
 
         hasSpecialAbility = true;
         fireRate = Mathf.Max(0.05f, fireRate * 0.5f);
-        Debug.Log($"Special Ability Unlocked! Rapid Fire enabled (fireRate: {fireRate}).");
+
+        // Switch player appearance
+        if (basicPlayerModel != null && goldenPlayerModel != null)
+        {
+            basicPlayerModel.SetActive(false);
+            goldenPlayerModel.SetActive(true);
+        }
+
+        // Switch projectile appearance
+        if (goldenBulletPrefab != null)
+        {
+            bulletPrefab = goldenBulletPrefab;
+        }
+
+        Debug.Log("Golden Gun Unlocked!");
     }
 
     // --- Existing Gun Behavior ---

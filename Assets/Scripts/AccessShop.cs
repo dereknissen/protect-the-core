@@ -42,6 +42,11 @@ public class AccessShop : MonoBehaviour
     public int specialAbilityCost = 100;
     private bool specialAbilityUnlocked = false;
 
+    [Header("Golden Gun Upgrade")]
+    public GameObject basicPlayerModel;
+    public GameObject goldenPlayerModel;
+    public GameObject goldenBulletPrefab;
+
     private int initialDamageCost;
     private int initialAmmoCost;
 
@@ -203,7 +208,7 @@ public class AccessShop : MonoBehaviour
     {
         if (specialAbilityUnlocked)
         {
-            SetFeedback("RAPID FIRE IS ALREADY UNLOCKED!");
+            SetFeedback("GOLDEN GUN IS ALREADY UNLOCKED!");
             return;
         }
 
@@ -214,7 +219,7 @@ public class AccessShop : MonoBehaviour
             specialAbilityUnlocked = true;
             gunController.UnlockSpecialAbility();
 
-            SetFeedback("SPECIAL ABILITY UNLOCKED: RAPID FIRE!");
+            SetFeedback("GOLDEN GUN UNLOCKED: RAPID FIRE!");
             RefreshShopUI();
         }
         else
@@ -242,8 +247,8 @@ public class AccessShop : MonoBehaviour
         if (specialAbilityText != null)
         {
             specialAbilityText.text = specialAbilityUnlocked
-                ? "RAPID FIRE\n<color=#D78BFF>UNLOCKED</color>"
-                : $"RAPID FIRE\n<size=75%>SPECIAL ABILITY</size>\n<color=#FFEA00>${specialAbilityCost}</color>";
+                ? "GOLDEN GUN\n<color=#FFD700>UNLOCKED</color>"
+                : $"GOLDEN GUN\n<size=75%>RAPID FIRE</size>\n<color=#FFEA00>${specialAbilityCost}</color>";
         }
 
         if (damageUpgradeButton != null)
