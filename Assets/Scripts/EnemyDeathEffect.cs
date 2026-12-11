@@ -1,4 +1,3 @@
-
 using System.Collections;
 using UnityEngine;
 
@@ -122,6 +121,12 @@ public class EnemyDeathEffect : MonoBehaviour
 
             elapsed += Time.deltaTime;
             yield return null;
+        }
+
+        ZombieDrops loot = GetComponent<ZombieDrops>();
+        if (loot != null)
+        {
+            loot.DropLoot();
         }
 
         Destroy(gameObject);
