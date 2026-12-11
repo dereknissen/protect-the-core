@@ -90,7 +90,7 @@ public class AccessShop : MonoBehaviour
             if (timerText != null)
             {
                 int secondsLeft = Mathf.CeilToInt(timeRemaining);
-                timerText.text = $"Next wave in: {secondsLeft}s";
+                timerText.text = $"NEXT WAVE IN: {secondsLeft}S";
             }
 
             timeRemaining -= Time.unscaledDeltaTime;
@@ -114,7 +114,7 @@ public class AccessShop : MonoBehaviour
         Cursor.visible = true;
 
         if (feedbackText != null)
-            feedbackText.text = "Select an upgrade";
+            feedbackText.text = "SELECT AN UPGRADE";
 
         if (playerCurrency != null)
             playerCurrency.UpdateCurrencyUI();
@@ -153,7 +153,7 @@ public class AccessShop : MonoBehaviour
     {
         if (currentDamageLevel >= maxDamageLevel)
         {
-            SetFeedback("Damage is already maxed out!");
+            SetFeedback("DAMAGE IS MAXED OUT!");
             return;
         }
 
@@ -165,12 +165,12 @@ public class AccessShop : MonoBehaviour
             gunController.UpgradeDamage(damageBonusPerLevel);
             damageUpgradeCost += damageCostIncrease;
 
-            SetFeedback($"Damage upgraded! (Lv. {currentDamageLevel})");
+            SetFeedback($"DAMAGE UPGRADED! (LV. {currentDamageLevel})");
             RefreshShopUI();
         }
         else
         {
-            SetFeedback($"Not enough money! Need ${damageUpgradeCost}.");
+            SetFeedback($"NOT ENOUGH MONEY! NEED ${damageUpgradeCost}");
         }
     }
 
@@ -178,7 +178,7 @@ public class AccessShop : MonoBehaviour
     {
         if (currentAmmoLevel >= maxAmmoLevel)
         {
-            SetFeedback("Ammo capacity is already maxed out!");
+            SetFeedback("AMMO CAPACITY IS MAXED OUT!");
             return;
         }
 
@@ -190,12 +190,12 @@ public class AccessShop : MonoBehaviour
             gunController.UpgradeAmmoCapacity(ammoBonusPerLevel);
             ammoUpgradeCost += ammoCostIncrease;
 
-            SetFeedback($"Max Ammo +{ammoBonusPerLevel}! (Lv. {currentAmmoLevel})");
+            SetFeedback($"MAX AMMO +{ammoBonusPerLevel}! (LV. {currentAmmoLevel})");
             RefreshShopUI();
         }
         else
         {
-            SetFeedback($"Not enough money! Need ${ammoUpgradeCost}.");
+            SetFeedback($"NOT ENOUGH MONEY! NEED ${ammoUpgradeCost}");
         }
     }
 
@@ -203,7 +203,7 @@ public class AccessShop : MonoBehaviour
     {
         if (specialAbilityUnlocked)
         {
-            SetFeedback("Rapid Fire is already unlocked!");
+            SetFeedback("RAPID FIRE IS ALREADY UNLOCKED!");
             return;
         }
 
@@ -214,12 +214,12 @@ public class AccessShop : MonoBehaviour
             specialAbilityUnlocked = true;
             gunController.UnlockSpecialAbility();
 
-            SetFeedback("Special Ability Unlocked: Rapid Fire!");
+            SetFeedback("SPECIAL ABILITY UNLOCKED: RAPID FIRE!");
             RefreshShopUI();
         }
         else
         {
-            SetFeedback($"Not enough money! Need ${specialAbilityCost}.");
+            SetFeedback($"NOT ENOUGH MONEY! NEED ${specialAbilityCost}");
         }
     }
 
@@ -228,22 +228,22 @@ public class AccessShop : MonoBehaviour
         if (damageUpgradeText != null)
         {
             damageUpgradeText.text = currentDamageLevel >= maxDamageLevel
-                ? "Damage (MAX)"
-                : $"Damage +{damageBonusPerLevel} (Lv.{currentDamageLevel}/{maxDamageLevel}) - ${damageUpgradeCost}";
+                ? "DAMAGE\n<color=#7CFF6B>MAXED OUT</color>"
+                : $"DAMAGE +{damageBonusPerLevel}\n<size=75%>LV. {currentDamageLevel}/{maxDamageLevel}</size>\n<color=#FFEA00>${damageUpgradeCost}</color>";
         }
 
         if (ammoUpgradeText != null)
         {
             ammoUpgradeText.text = currentAmmoLevel >= maxAmmoLevel
-                ? "Ammo Capacity (MAX)"
-                : $"Max Ammo +{ammoBonusPerLevel} (Lv.{currentAmmoLevel}/{maxAmmoLevel}) - ${ammoUpgradeCost}";
+                ? "MAX AMMO\n<color=#5CD1FF>MAXED OUT</color>"
+                : $"MAX AMMO +{ammoBonusPerLevel}\n<size=75%>LV. {currentAmmoLevel}/{maxAmmoLevel}</size>\n<color=#FFEA00>${ammoUpgradeCost}</color>";
         }
 
         if (specialAbilityText != null)
         {
             specialAbilityText.text = specialAbilityUnlocked
-                ? "Rapid Fire (UNLOCKED)"
-                : $"Unlock Rapid Fire - ${specialAbilityCost}";
+                ? "RAPID FIRE\n<color=#D78BFF>UNLOCKED</color>"
+                : $"RAPID FIRE\n<size=75%>SPECIAL ABILITY</size>\n<color=#FFEA00>${specialAbilityCost}</color>";
         }
 
         if (damageUpgradeButton != null)

@@ -53,11 +53,13 @@ public class GameManagerScript : MonoBehaviour
     public float minMedPackSpawnTime = 15f;
     public float maxMedPackSpawnTime = 40f;
 
-    private GameObject currentMedPack;
-
     [Header("HUD Wave Counter")]
     public TMP_Text currentWaveText;
     public TMP_Text enemiesRemainingText;
+    public TMP_Text livesText;
+
+    private int lastDisplayedHealth = -1;
+    private GameObject currentMedPack;
 
     private bool isSpawning = false;
     private bool isTransitioningWave = false;
@@ -81,6 +83,11 @@ public class GameManagerScript : MonoBehaviour
     {
         if (!isPlaying)
             return;
+
+        if (health != lastDisplayedHealth)
+        {
+            updateLivesUI();
+        }
 
         if (health <= 0)
         {
@@ -140,6 +147,7 @@ public class GameManagerScript : MonoBehaviour
         currentWave = 1;
 
         updateWaveUI();
+        updateLivesUI();
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
@@ -253,6 +261,7 @@ public class GameManagerScript : MonoBehaviour
         }
 
         health = Mathf.Min(health + amount, maxLives);
+        updateLivesUI();
 
         Debug.Log(
             "Core repaired! Health: " +
@@ -441,6 +450,17 @@ public class GameManagerScript : MonoBehaviour
         }
     }
 
+    public void updateLivesUI()
+    {
+        int clampedHealth = Mathf.Max(0, health);
+        lastDisplayedHealth = clampedHealth;
+
+        if (livesText != null)
+        {
+            livesText.text = $"Health: {clampedHealth}";
+        }
+    }
+
     IEnumerator completeWave()
     {
         isTransitioningWave = true;
@@ -464,14 +484,14 @@ public class GameManagerScript : MonoBehaviour
         if (hud != null)
             hud.SetActive(false);
 
+        if (replayButton != null)
+            replayButton.SetActive(false);
+
         if (winScreen != null)
             winScreen.SetActive(true);
 
         if (loseScreen != null)
             loseScreen.SetActive(false);
-
-        if (replayButton != null)
-            replayButton.SetActive(false);
 
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
