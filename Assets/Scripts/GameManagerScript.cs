@@ -1,15 +1,12 @@
 using System.Collections;
 using UnityEngine;
 using TMPro;
-#if ENABLE_INPUT_SYSTEM
-using UnityEngine.InputSystem;
-#endif
 
 public class GameManagerScript : MonoBehaviour
 {
     [Header("Game Settings")]
     public int maxLives = 3;
-    public int enemiesToStop = 3;
+    public int enemiesToStop = 5;
     public int totalWaves = 4;
 
     [Header("Game State")]
@@ -19,10 +16,10 @@ public class GameManagerScript : MonoBehaviour
     public int currentWave = 1;
 
     [Header("Wave Settings")]
-    public float startingEnemySpeed = 0.5f;
-    public float speedIncreasePerWave = 0.25f;
+    public float startingEnemySpeed = 1.5f;
+    public float speedIncreasePerWave = 0.5f;
     public float wavePauseDuration = 3f;
-    public float bossMovementSpeed = 0.5f;
+    public float bossMovementSpeed = 1.75f;
 
     [Header("Enemy Spawning")]
     public Transform enemiesWrapper;
@@ -34,7 +31,12 @@ public class GameManagerScript : MonoBehaviour
     public GameObject blueZombiePrefab;
     public GameObject bossZombiePrefab;
 
-    public float spawnDelay = 2f;
+    public float spawnDelay = 1f;
+
+    [Header("Simultaneous Enemies")]
+    [Min(1)] public int wave1MaxActiveEnemies = 1;
+    [Min(1)] public int wave2MaxActiveEnemies = 2;
+    [Min(1)] public int wave3MaxActiveEnemies = 3;
 
     [Header("UI References")]
     public GameObject hud;
@@ -53,8 +55,8 @@ public class GameManagerScript : MonoBehaviour
     [Header("Med Pack Spawning")]
     public GameObject medPackPrefab;
     public Transform medPackSpawnPoints;
-    public float minMedPackSpawnTime = 15f;
-    public float maxMedPackSpawnTime = 40f;
+    public float minMedPackSpawnTime = 25f;
+    public float maxMedPackSpawnTime = 45f;
 
     [Header("HUD Wave Counter")]
     public TMP_Text currentWaveText;
@@ -67,14 +69,55 @@ public class GameManagerScript : MonoBehaviour
     private bool isSpawning = false;
     private bool isTransitioningWave = false;
     private int enemiesStoppedThisWave = 0;
+    private int enemiesSpawnedThisWave = 0;
+
+    [ContextMenu("Apply Recommended Balance")]
+    private void ApplyRecommendedBalance()
+    {
+        if (Application.isPlaying)
+        {
+            Debug.LogWarning("Apply balance settings outside Play Mode.");
+            return;
+        }
+
+#if UNITY_EDITOR
+        UnityEditor.Undo.RecordObject(this, "Apply Game Balance");
+#endif
+
+        maxLives = 3;
+        enemiesToStop = 5;
+        totalWaves = 4;
+
+        startingEnemySpeed = 1.5f;
+        speedIncreasePerWave = 0.5f;
+        bossMovementSpeed = 1.75f;
+
+        spawnDelay = 1f;
+
+        wave1MaxActiveEnemies = 1;
+        wave2MaxActiveEnemies = 2;
+        wave3MaxActiveEnemies = 3;
+
+        minMedPackSpawnTime = 25f;
+        maxMedPackSpawnTime = 45f;
+
+#if UNITY_EDITOR
+        UnityEditor.EditorUtility.SetDirty(this);
+        UnityEditor.PrefabUtility.RecordPrefabInstancePropertyModifications(this);
+#endif
+    }
 
     void Awake()
     {
         if (playerCurrency == null)
-            playerCurrency = GetComponent<PlayerCurrency>() ?? FindFirstObjectByType<PlayerCurrency>();
+            playerCurrency =
+                GetComponent<PlayerCurrency>() ??
+                FindFirstObjectByType<PlayerCurrency>();
 
         if (accessShop == null)
-            accessShop = GetComponent<AccessShop>() ?? FindFirstObjectByType<AccessShop>();
+            accessShop =
+                GetComponent<AccessShop>() ??
+                FindFirstObjectByType<AccessShop>();
     }
 
     void Start()
@@ -84,20 +127,8 @@ public class GameManagerScript : MonoBehaviour
 
     void Update()
     {
-        bool escapePressed = false;
-#if ENABLE_INPUT_SYSTEM
-        escapePressed = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
-#else
-        escapePressed = Input.GetKeyDown(KeyCode.Escape);
-#endif
-
-        if (escapePressed)
-        {
-            QuitGame();
-            return;
-        }
-
-        if (!isPlaying)
+        // The PauseMenu now handles Escape and pausing.
+        if (PauseMenu.IsPaused || !isPlaying)
             return;
 
         if (health != lastDisplayedHealth)
@@ -122,9 +153,7 @@ public class GameManagerScript : MonoBehaviour
         if (enemiesWrapper == null)
             return;
 
-        int liveEnemies = enemiesWrapper.childCount;
-
-        if (liveEnemies <= 0 && !isSpawning)
+        if (!isSpawning && GetAvailableSpawnSlots() > 0)
         {
             StartCoroutine(spawnEnemyWithDelay());
         }
@@ -159,6 +188,8 @@ public class GameManagerScript : MonoBehaviour
 
         enemiesStopped = 0;
         enemiesStoppedThisWave = 0;
+        enemiesSpawnedThisWave = 0;
+
         health = maxLives;
         currentWave = 1;
 
@@ -175,18 +206,84 @@ public class GameManagerScript : MonoBehaviour
         StartCoroutine(SpawnMedPacks());
     }
 
+    int GetMaxActiveEnemiesForWave()
+    {
+        if (currentWave == totalWaves)
+            return 1;
+
+        if (currentWave == 1)
+            return Mathf.Max(1, wave1MaxActiveEnemies);
+
+        if (currentWave == 2)
+            return Mathf.Max(1, wave2MaxActiveEnemies);
+
+        return Mathf.Max(1, wave3MaxActiveEnemies);
+    }
+
+    int GetAvailableSpawnSlots()
+    {
+        if (enemiesWrapper == null)
+            return 0;
+
+        int liveEnemies = enemiesWrapper.childCount;
+
+        int openActiveSlots =
+            GetMaxActiveEnemiesForWave() - liveEnemies;
+
+        int remainingEnemySlots =
+            GetEnemiesRequiredForWave() -
+            enemiesStoppedThisWave -
+            liveEnemies;
+
+        return Mathf.Max(
+            0,
+            Mathf.Min(openActiveSlots, remainingEnemySlots)
+        );
+    }
+
     IEnumerator spawnEnemyWithDelay()
     {
         isSpawning = true;
 
+        int scheduledWave = currentWave;
+
         yield return new WaitForSeconds(spawnDelay);
 
-        if (isPlaying &&
-            !isTransitioningWave &&
-            enemiesWrapper != null &&
-            enemiesWrapper.childCount == 0)
+        if (currentWave != scheduledWave)
+            yield break;
+
+        if (isPlaying && !isTransitioningWave)
         {
-            spawnEnemy();
+            int spawnCount = GetAvailableSpawnSlots();
+
+            int pointCount = enemySpawnPoints != null
+                ? enemySpawnPoints.childCount
+                : 0;
+
+            int[] spawnOrder = new int[pointCount];
+
+            for (int i = 0; i < pointCount; i++)
+            {
+                spawnOrder[i] = i;
+            }
+
+            for (int i = pointCount - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+
+                int temp = spawnOrder[i];
+                spawnOrder[i] = spawnOrder[j];
+                spawnOrder[j] = temp;
+            }
+
+            for (int i = 0; i < spawnCount; i++)
+            {
+                int pointIndex = pointCount > 0
+                    ? spawnOrder[i % pointCount]
+                    : -1;
+
+                spawnEnemy(pointIndex);
+            }
         }
 
         isSpawning = false;
@@ -204,7 +301,9 @@ public class GameManagerScript : MonoBehaviour
             );
 
             Debug.Log(
-                "Next med pack spawn in " + waitTime + " seconds."
+                "Next med pack spawn in " +
+                waitTime +
+                " seconds."
             );
 
             yield return new WaitForSeconds(waitTime);
@@ -251,6 +350,7 @@ public class GameManagerScript : MonoBehaviour
         if (pickup != null)
         {
             pickup.gameManager = this;
+
             Debug.Log("GameManager successfully assigned!");
         }
         else
@@ -276,7 +376,11 @@ public class GameManagerScript : MonoBehaviour
             return false;
         }
 
-        health = Mathf.Min(health + amount, maxLives);
+        health = Mathf.Min(
+            health + amount,
+            maxLives
+        );
+
         updateLivesUI();
 
         Debug.Log(
@@ -289,10 +393,11 @@ public class GameManagerScript : MonoBehaviour
 
     int GetEnemiesRequiredForWave()
     {
-        return currentWave == totalWaves ? 1 : enemiesToStop;
+        return currentWave == totalWaves
+            ? 1
+            : enemiesToStop;
     }
 
-    // Determine which zombie should spawn
     GameObject GetZombiePrefab()
     {
         if (currentWave == totalWaves)
@@ -300,15 +405,17 @@ public class GameManagerScript : MonoBehaviour
             return bossZombiePrefab;
         }
 
-        int zombieNumber = enemiesStoppedThisWave;
+        int zombieNumber =
+            enemiesSpawnedThisWave %
+            Mathf.Max(1, GetEnemiesRequiredForWave());
 
-        // WAVE 1: All green zombies
+        // WAVE 1: All green zombies.
         if (currentWave == 1)
         {
             return greenZombiePrefab;
         }
 
-        // WAVE 2: One red zombie
+        // WAVE 2: One red zombie.
         if (currentWave == 2)
         {
             if (zombieNumber == 1)
@@ -319,7 +426,7 @@ public class GameManagerScript : MonoBehaviour
             return greenZombiePrefab;
         }
 
-        // WAVE 3: One red and one blue zombie
+        // WAVE 3: One red and one blue zombie.
         if (currentWave >= 3)
         {
             if (zombieNumber == 1)
@@ -338,7 +445,7 @@ public class GameManagerScript : MonoBehaviour
         return greenZombiePrefab;
     }
 
-    void spawnEnemy()
+    void spawnEnemy(int spawnPointIndex)
     {
         if (enemySpawnPoints == null ||
             enemySpawnPoints.childCount == 0)
@@ -353,24 +460,26 @@ public class GameManagerScript : MonoBehaviour
             return;
         }
 
-        // Select zombie based on wave and progress
         GameObject selectedPrefab = GetZombiePrefab();
 
         if (selectedPrefab == null)
         {
             Debug.LogError(
-                "Zombie prefab missing for Wave " + currentWave
+                "Zombie prefab missing for Wave " +
+                currentWave
             );
+
             return;
         }
 
-        int randomIndex = Random.Range(
-            0,
-            enemySpawnPoints.childCount
-        );
+        int selectedIndex =
+            spawnPointIndex >= 0 &&
+            spawnPointIndex < enemySpawnPoints.childCount
+            ? spawnPointIndex
+            : Random.Range(0, enemySpawnPoints.childCount);
 
         Transform spawnPoint =
-            enemySpawnPoints.GetChild(randomIndex);
+            enemySpawnPoints.GetChild(selectedIndex);
 
         GameObject newEnemy = Instantiate(
             selectedPrefab,
@@ -378,6 +487,8 @@ public class GameManagerScript : MonoBehaviour
             spawnPoint.rotation,
             enemiesWrapper
         );
+
+        enemiesSpawnedThisWave++;
 
         float currentSpeed =
             startingEnemySpeed +
@@ -433,7 +544,9 @@ public class GameManagerScript : MonoBehaviour
 
         if (playerCurrency != null)
         {
-            playerCurrency.AddCurrency(playerCurrency.currencyPerKill);
+            playerCurrency.AddCurrency(
+                playerCurrency.currencyPerKill
+            );
         }
 
         updateWaveUI();
@@ -448,7 +561,8 @@ public class GameManagerScript : MonoBehaviour
     {
         int enemiesRemaining = Mathf.Max(
             0,
-            GetEnemiesRequiredForWave() - enemiesStoppedThisWave
+            GetEnemiesRequiredForWave() -
+            enemiesStoppedThisWave
         );
 
         if (currentWaveText != null)
@@ -469,6 +583,7 @@ public class GameManagerScript : MonoBehaviour
     public void updateLivesUI()
     {
         int clampedHealth = Mathf.Max(0, health);
+
         lastDisplayedHealth = clampedHealth;
 
         if (livesText != null)
@@ -481,7 +596,6 @@ public class GameManagerScript : MonoBehaviour
     {
         isTransitioningWave = true;
         isPlaying = false;
-
         isSpawning = false;
 
         Debug.Log($"Wave {currentWave} completed!");
@@ -493,9 +607,7 @@ public class GameManagerScript : MonoBehaviour
         }
 
         if (winText != null)
-        {
             winText.text = $"WAVE {currentWave} COMPLETE!";
-        }
 
         if (hud != null)
             hud.SetActive(false);
@@ -521,10 +633,11 @@ public class GameManagerScript : MonoBehaviour
         if (winScreen != null)
             winScreen.SetActive(false);
 
-        // Open the upgrade shop for 10-15 seconds between waves
         if (accessShop != null)
         {
-            yield return StartCoroutine(accessShop.OpenShopForWaveBreak());
+            yield return StartCoroutine(
+                accessShop.OpenShopForWaveBreak()
+            );
         }
 
         Time.timeScale = 1f;
@@ -533,6 +646,7 @@ public class GameManagerScript : MonoBehaviour
 
         currentWave++;
         enemiesStoppedThisWave = 0;
+        enemiesSpawnedThisWave = 0;
 
         updateWaveUI();
 
@@ -551,12 +665,14 @@ public class GameManagerScript : MonoBehaviour
     public void replayButtonClicked()
     {
         Debug.Log("Replay button clicked!");
+
         startGame();
     }
 
     public void QuitGame()
     {
         Debug.Log("Quitting game...");
+
         Application.Quit();
 
 #if UNITY_EDITOR
@@ -571,6 +687,7 @@ public class GameManagerScript : MonoBehaviour
         isPlaying = false;
 
         StopAllCoroutines();
+
         isSpawning = false;
 
         if (accessShop != null)
@@ -579,9 +696,7 @@ public class GameManagerScript : MonoBehaviour
         Time.timeScale = 1f;
 
         if (winText != null)
-        {
             winText.text = "YOU WIN!";
-        }
 
         if (hud != null)
             hud.SetActive(false);
@@ -606,6 +721,7 @@ public class GameManagerScript : MonoBehaviour
         isPlaying = false;
 
         StopAllCoroutines();
+
         isSpawning = false;
 
         if (accessShop != null)
@@ -637,12 +753,14 @@ public class GameManagerScript : MonoBehaviour
             return;
 
         for (int i = enemiesWrapper.childCount - 1;
-             i >= 0; i--)
+             i >= 0;
+             i--)
         {
             Transform enemy =
                 enemiesWrapper.GetChild(i);
 
             enemy.SetParent(null);
+
             Destroy(enemy.gameObject);
         }
     }

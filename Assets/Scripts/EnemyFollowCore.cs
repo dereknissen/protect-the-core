@@ -7,43 +7,72 @@ public class EnemyFollowCore : MonoBehaviour
     public Transform core;
 
     [Header("Movement")]
-    public float moveSpeed = 3f;
-    public float stoppingDistance = 1.5f;
+    [Min(0f)] public float moveSpeed = 1.5f;
+    [Min(0f)] public float stoppingDistance = 1.5f;
+
+    [Header("Core Damage")]
+    [Min(1)] public int coreDamage = 1;
 
     [Header("Rotation")]
     public bool faceCore = true;
 
     public GameManagerScript gameManagerScript;
 
+    private bool hasReachedCore;
+
+    void Start()
+    {
+        if (gameManagerScript == null)
+        {
+            gameManagerScript =
+                FindFirstObjectByType<GameManagerScript>();
+        }
+    }
+
     void Update()
     {
-        // Find the Core automatically if one isn't assigned
+        if (hasReachedCore ||
+            gameManagerScript == null ||
+            !gameManagerScript.isPlaying)
+        {
+            return;
+        }
+
         if (core == null)
         {
-            GameObject coreObject = GameObject.Find("Core");
+            GameObject coreObject =
+                GameObject.Find("Core");
 
-            if (coreObject != null)
-                core = coreObject.transform;
-            else
+            if (coreObject == null)
                 return;
+
+            core = coreObject.transform;
         }
 
-        // Calculate direction toward the Core
-        Vector3 direction = core.position - transform.position;
+        Vector3 direction =
+            core.position - transform.position;
+
         direction.y = 0f;
 
-        // Stop when close enough
-        if (direction.magnitude <= stoppingDistance)
+        if (direction.sqrMagnitude <=
+            stoppingDistance * stoppingDistance)
         {
-            gameManagerScript.GetComponent<GameManagerScript>().health -= 1;
-            Destroy(gameObject);
+            ReachCore();
+            return;
         }
 
-        // Move toward the Core
-        transform.position +=
-            direction.normalized * moveSpeed * Time.deltaTime;
+        Vector3 targetPosition = new Vector3(
+            core.position.x,
+            transform.position.y,
+            core.position.z
+        );
 
-        // Face the Core
+        transform.position = Vector3.MoveTowards(
+            transform.position,
+            targetPosition,
+            moveSpeed * Time.deltaTime
+        );
+
         if (faceCore && direction.sqrMagnitude > 0.001f)
         {
             Quaternion targetRotation =
@@ -55,5 +84,41 @@ public class EnemyFollowCore : MonoBehaviour
                 10f * Time.deltaTime
             );
         }
+    }
+
+    private void ReachCore()
+    {
+        if (hasReachedCore || !gameManagerScript.isPlaying)
+            return;
+
+        hasReachedCore = true;
+
+        // Prevent a zombie that reached the core from
+        // being counted as a kill in the same frame.
+        foreach (TargetHealth target in
+                 GetComponentsInChildren<TargetHealth>(true))
+        {
+            target.PreventDamage();
+        }
+
+        foreach (Collider col in
+                 GetComponentsInChildren<Collider>(true))
+        {
+            col.enabled = false;
+        }
+
+        gameManagerScript.health = Mathf.Max(
+            0,
+            gameManagerScript.health -
+            Mathf.Max(1, coreDamage)
+        );
+
+        gameManagerScript.updateLivesUI();
+
+        Debug.Log(
+            $"Core hit! Health: {gameManagerScript.health}"
+        );
+
+        Destroy(gameObject);
     }
 }

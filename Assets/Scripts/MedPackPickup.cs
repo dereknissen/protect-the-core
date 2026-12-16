@@ -4,19 +4,19 @@ using UnityEngine;
 public class MedPackPickup : MonoBehaviour
 {
     [Header("Healing Settings")]
-    public int livesRestored = 1;
+    [Min(1)] public int livesRestored = 1;
 
     [HideInInspector]
     public GameManagerScript gameManager;
 
-    private bool collected = false;
+    private bool collected;
 
     private void Awake()
     {
-        // Automatically find the GameManager
         if (gameManager == null)
         {
-            gameManager = FindObjectOfType<GameManagerScript>();
+            gameManager =
+                FindFirstObjectByType<GameManagerScript>();
         }
     }
 
@@ -25,17 +25,12 @@ public class MedPackPickup : MonoBehaviour
         if (collected)
             return;
 
-        Debug.Log("Med pack touched by: " + other.name);
-
-        // Search the collider and its parents for Player tag
         Transform playerTransform = other.transform;
 
         while (playerTransform != null)
         {
             if (playerTransform.CompareTag("Player"))
             {
-                Debug.Log("PLAYER FOUND: " + playerTransform.name);
-
                 CollectMedPack();
                 return;
             }
@@ -44,35 +39,42 @@ public class MedPackPickup : MonoBehaviour
         }
     }
 
-    void CollectMedPack()
+    private void CollectMedPack()
     {
-        // Try finding GameManager again if necessary
+        if (collected)
+            return;
+
         if (gameManager == null)
         {
-            gameManager = FindObjectOfType<GameManagerScript>();
+            gameManager =
+                FindFirstObjectByType<GameManagerScript>();
         }
 
         if (gameManager == null)
         {
-            Debug.LogError("Could not find GameManager in the scene!");
+            Debug.LogError(
+                "Could not find GameManager in the scene!"
+            );
+
             return;
         }
 
-        Debug.Log("GameManager successfully found!");
+        if (!gameManager.isPlaying)
+            return;
 
-        bool healed = gameManager.RestoreCore(livesRestored);
-
-        if (healed)
+        // Keep the med pack if the core is already full.
+        if (!gameManager.RestoreCore(
+                Mathf.Max(1, livesRestored)))
         {
-            collected = true;
-
-            Debug.Log("MED PACK COLLECTED! Core health restored!");
-
-            Destroy(gameObject);
+            return;
         }
-        else
-        {
-            Debug.Log("Med pack could not heal. Core may already be full.");
-        }
+
+        collected = true;
+
+        Debug.Log(
+            "MED PACK COLLECTED! Core health restored!"
+        );
+
+        Destroy(gameObject);
     }
 }

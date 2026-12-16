@@ -14,7 +14,7 @@ GameObject:
   - component: {fileID: 7247931640316868167}
   - component: {fileID: 7408446220591350587}
   - component: {fileID: 5308194308647693669}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: GoldenBullet
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -165,9 +165,17 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 629513579953516099}
     m_Modifications:
+    - target: {fileID: 1973163923597062829, guid: 8dcf845fc1ec24848b46f131ce5e6405, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
     - target: {fileID: 7417390936939629172, guid: 8dcf845fc1ec24848b46f131ce5e6405, type: 3}
       propertyPath: m_Name
       value: Golden Bullet Spray
+      objectReference: {fileID: 0}
+    - target: {fileID: 7417390936939629172, guid: 8dcf845fc1ec24848b46f131ce5e6405, type: 3}
+      propertyPath: m_Layer
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 7900454414808076494, guid: 8dcf845fc1ec24848b46f131ce5e6405, type: 3}
       propertyPath: m_LocalPosition.x

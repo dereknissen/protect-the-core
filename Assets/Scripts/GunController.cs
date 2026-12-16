@@ -6,20 +6,20 @@ using System.Collections;
 public class GunController : MonoBehaviour
 {
     [Header("Gun Settings")]
-    public float damage = 25f;
+    public float damage = 20f;
     public float range = 100f;
-    public float fireRate = 0.2f;
+    public float fireRate = 0.3f;
     public float bulletSpeed = 40f;
 
     [Header("Ammo Settings")]
-    public int maxAmmo = 10;
-    public int currentAmmo = 10;
-    public float reloadTime = 2f;
+    public int maxAmmo = 8;
+    public int currentAmmo = 8;
+    public float reloadTime = 2.5f;
 
     [Header("Burst Attack Settings")]
     public int burstBulletCount = 6;
-    public float burstCooldown = 5f;
-    public int burstAmmoCost = 3;
+    public float burstCooldown = 8f;
+    public int burstAmmoCost = 4;
     public float burstSpawnDistance = 1f;
 
     [Header("Shop Upgrade Settings")]
@@ -39,6 +39,9 @@ public class GunController : MonoBehaviour
     public GameObject bulletPrefab;
     public TMP_Text ammoText;
 
+    [Tooltip("Assign the Player object, not the Gameplay parent. If empty, searches for a parent tagged Player.")]
+    public Transform playerRoot;
+
     [Header("Audio Settings")]
     public AudioSource gunAudioSource;
 
@@ -46,55 +49,168 @@ public class GunController : MonoBehaviour
     private float nextBurstTime;
     private bool isReloading = false;
 
+    private float startingDamage;
+    private float startingFireRate;
+    private int startingMaxAmmo;
+    private bool startingSpecialAbility;
+    private GameObject startingBulletPrefab;
+    private int projectileLayer;
+    private bool initialized;
+
+    [ContextMenu("Apply Recommended Balance")]
+    private void ApplyRecommendedBalance()
+    {
+        if (Application.isPlaying)
+        {
+            Debug.LogWarning("Apply balance settings outside Play Mode.");
+            return;
+        }
+
+#if UNITY_EDITOR
+        UnityEditor.Undo.RecordObject(this, "Apply Gun Balance");
+#endif
+
+        damage = 20f;
+        range = 100f;
+        fireRate = 0.3f;
+        bulletSpeed = 40f;
+        maxAmmo = 8;
+        currentAmmo = 8;
+        reloadTime = 2.5f;
+        burstCooldown = 8f;
+        burstAmmoCost = 4;
+
+#if UNITY_EDITOR
+        UnityEditor.EditorUtility.SetDirty(this);
+        UnityEditor.PrefabUtility.RecordPrefabInstancePropertyModifications(this);
+#endif
+    }
+
+    void Awake()
+    {
+        InitializeGun();
+    }
+
+    private void InitializeGun()
+    {
+        if (initialized)
+            return;
+
+        initialized = true;
+        startingDamage = damage;
+        startingFireRate = fireRate;
+        startingMaxAmmo = maxAmmo;
+        startingSpecialAbility = hasSpecialAbility;
+        startingBulletPrefab = bulletPrefab;
+
+        if (playerRoot == null)
+        {
+            Transform ancestor = transform;
+
+            while (ancestor != null)
+            {
+                if (ancestor.CompareTag("Player"))
+                {
+                    playerRoot = ancestor;
+                    break;
+                }
+
+                ancestor = ancestor.parent;
+            }
+
+            if (playerRoot == null)
+            {
+                playerRoot = transform;
+
+                Debug.LogWarning(
+                    "Assign Player Root on GunController if the Player is not tagged Player."
+                );
+            }
+        }
+
+        projectileLayer = LayerMask.NameToLayer("Projectile");
+
+        if (projectileLayer >= 0)
+            Physics.IgnoreLayerCollision(
+                projectileLayer,
+                projectileLayer,
+                true
+            );
+        else
+            Debug.LogWarning(
+                "Create a Projectile layer to prevent bullets from interfering with one another."
+            );
+    }
+
     void Start()
     {
         if (playerCamera == null)
             playerCamera = Camera.main;
 
+        ResetGun();
+    }
+
+    public void ResetGun()
+    {
+        InitializeGun();
+        StopAllCoroutines();
+
+        damage = startingDamage;
+        maxAmmo = startingMaxAmmo;
         currentAmmo = maxAmmo;
+
+        hasSpecialAbility = startingSpecialAbility;
+
+        fireRate = hasSpecialAbility
+            ? Mathf.Max(0.05f, startingFireRate * 0.5f)
+            : startingFireRate;
+
+        isReloading = false;
+        nextFireTime = 0f;
+        nextBurstTime = 0f;
+
+        ApplyGunAppearance();
         UpdateAmmoUI();
     }
 
     void Update()
     {
-        // Do not shoot, reload, or burst while the upgrade shop is open
-        if (AccessShop.IsShopOpen)
+        // Block gun input during pause, shop,
+        // wave breaks, and end screens.
+        if (PauseMenu.IsPaused ||
+            AccessShop.IsShopOpen ||
+            Time.timeScale <= 0f ||
+            Cursor.lockState != CursorLockMode.Locked)
+        {
             return;
+        }
 
         if (Keyboard.current != null)
         {
             if (Keyboard.current.rKey.wasPressedThisFrame)
-            {
                 StartReload();
-            }
 
-            // Press X for the six-direction burst
             if (Keyboard.current.xKey.wasPressedThisFrame)
-            {
                 TryBurst();
-            }
         }
 
         if (Mouse.current == null || isReloading)
             return;
 
-        // Single-click normally; hold-to-fire once Rapid Fire special ability is unlocked
         bool fireInput = hasSpecialAbility
             ? Mouse.current.leftButton.isPressed
             : Mouse.current.leftButton.wasPressedThisFrame;
 
-        if (fireInput &&
-            Cursor.lockState == CursorLockMode.Locked &&
-            Time.time >= nextFireTime)
+        if (fireInput && Time.time >= nextFireTime)
         {
             if (currentAmmo > 0)
             {
-                Shoot();
-
-                currentAmmo--;
-                UpdateAmmoUI();
-
-                nextFireTime = Time.time + fireRate;
+                if (Shoot())
+                {
+                    currentAmmo--;
+                    UpdateAmmoUI();
+                    nextFireTime = Time.time + fireRate;
+                }
             }
             else
             {
@@ -130,22 +246,54 @@ public class GunController : MonoBehaviour
             return;
 
         hasSpecialAbility = true;
-        fireRate = Mathf.Max(0.05f, fireRate * 0.5f);
 
-        // Switch player appearance
-        if (basicPlayerModel != null && goldenPlayerModel != null)
-        {
-            basicPlayerModel.SetActive(false);
-            goldenPlayerModel.SetActive(true);
-        }
+        fireRate = Mathf.Max(
+            0.05f,
+            startingFireRate * 0.5f
+        );
 
-        // Switch projectile appearance
-        if (goldenBulletPrefab != null)
-        {
-            bulletPrefab = goldenBulletPrefab;
-        }
+        ApplyGunAppearance();
 
         Debug.Log("Golden Gun Unlocked!");
+    }
+
+    private bool IsSafeModel(GameObject model)
+    {
+        // Never disable the gun controller itself
+        // or one of its parents.
+
+        return model != null &&
+               model.transform != transform &&
+               !transform.IsChildOf(model.transform) &&
+               model.transform != playerRoot;
+    }
+
+    private void ApplyGunAppearance()
+    {
+        bool validBasic = IsSafeModel(basicPlayerModel);
+        bool validGolden = IsSafeModel(goldenPlayerModel);
+
+        if (validBasic && validGolden &&
+            basicPlayerModel != goldenPlayerModel &&
+            !basicPlayerModel.transform.IsChildOf(
+                goldenPlayerModel.transform
+            ) &&
+            !goldenPlayerModel.transform.IsChildOf(
+                basicPlayerModel.transform
+            ))
+        {
+            basicPlayerModel.SetActive(!hasSpecialAbility);
+            goldenPlayerModel.SetActive(hasSpecialAbility);
+        }
+        else if (validBasic)
+        {
+            basicPlayerModel.SetActive(true);
+        }
+
+        bulletPrefab =
+            hasSpecialAbility && goldenBulletPrefab != null
+                ? goldenBulletPrefab
+                : startingBulletPrefab;
     }
 
     // --- Existing Gun Behavior ---
@@ -155,7 +303,9 @@ public class GunController : MonoBehaviour
         if (gunAudioSource != null &&
             gunAudioSource.clip != null)
         {
-            gunAudioSource.PlayOneShot(gunAudioSource.clip);
+            gunAudioSource.PlayOneShot(
+                gunAudioSource.clip
+            );
         }
     }
 
@@ -166,7 +316,9 @@ public class GunController : MonoBehaviour
 
         if (lockBurstUntilUnlocked && !hasSpecialAbility)
         {
-            Debug.Log("Burst attack is locked! Unlock the Special Ability in the shop.");
+            Debug.Log(
+                "Burst attack is locked! Unlock the Special Ability in the shop."
+            );
             return;
         }
 
@@ -185,24 +337,25 @@ public class GunController : MonoBehaviour
         if (bulletPrefab == null || firePoint == null)
         {
             Debug.LogWarning(
-                "Assign Bullet Prefab and FirePoint!");
+                "Assign Bullet Prefab and FirePoint!"
+            );
             return;
         }
 
-        FireBurst();
+        if (!FireBurst())
+            return;
 
         currentAmmo -= burstAmmoCost;
+
         UpdateAmmoUI();
 
         nextBurstTime = Time.time + burstCooldown;
     }
 
-    void FireBurst()
+    bool FireBurst()
     {
-        // Same spawn position as normal shooting
         Vector3 center = firePoint.position;
 
-        // Six different 3D directions
         Vector3[] directions =
         {
             Vector3.forward,
@@ -213,18 +366,25 @@ public class GunController : MonoBehaviour
             Vector3.down
         };
 
+        bool fired = false;
+
         foreach (Vector3 direction in directions)
         {
-            SpawnBullet(center, direction);
+            if (SpawnBullet(center, direction))
+                fired = true;
         }
+
+        if (!fired)
+            return false;
 
         if (muzzleFlash != null)
             muzzleFlash.Play();
 
-        // Play sound once for the entire burst
         PlayGunSound();
 
         Debug.Log("6-direction burst fired!");
+
+        return true;
     }
 
     void StartReload()
@@ -258,7 +418,8 @@ public class GunController : MonoBehaviour
         if (ammoText == null)
             return;
 
-        ammoText.text = currentAmmo + " / " + maxAmmo;
+        ammoText.text =
+            currentAmmo + " / " + maxAmmo + " (R) to reload";
 
         if (currentAmmo <= 3)
             ammoText.color = Color.red;
@@ -266,57 +427,114 @@ public class GunController : MonoBehaviour
             ammoText.color = new Color(0.2f, 0.85f, 1f);
     }
 
-    void Shoot()
+    private bool IsPlayerCollider(Collider col)
+    {
+        return col != null &&
+            playerRoot != null &&
+            (
+                col.transform == playerRoot ||
+                col.transform.IsChildOf(playerRoot)
+            );
+    }
+
+    bool Shoot()
     {
         if (playerCamera == null || bulletPrefab == null)
         {
             Debug.LogWarning(
-                "Assign Player Camera and Bullet Prefab!");
-            return;
+                "Assign Player Camera and Bullet Prefab!"
+            );
+
+            return false;
         }
 
-        if (muzzleFlash != null)
-            muzzleFlash.Play();
-
-        // Play sound when shooting normally
-        PlayGunSound();
-
         Ray ray = playerCamera.ViewportPointToRay(
-            new Vector3(0.5f, 0.5f, 0f));
+            new Vector3(0.5f, 0.5f, 0f)
+        );
 
         Vector3 targetPoint =
             ray.origin + ray.direction * range;
 
-        if (Physics.Raycast(ray, out RaycastHit hit, range))
+        int aimMask = ~LayerMask.GetMask("Projectile");
+
+        RaycastHit[] hits =
+            Physics.RaycastAll(ray, range, aimMask);
+
+        float nearestDistance = range;
+
+        foreach (RaycastHit hit in hits)
         {
-            if (hit.transform.root != transform.root)
+            if (IsPlayerCollider(hit.collider))
+                continue;
+
+            if (hit.distance < nearestDistance)
+            {
+                nearestDistance = hit.distance;
                 targetPoint = hit.point;
+            }
         }
 
-        Vector3 spawnPosition = firePoint != null
-            ? firePoint.position
-            : transform.position;
+        Vector3 spawnPosition =
+            firePoint != null
+                ? firePoint.position
+                : transform.position;
 
         Vector3 direction =
             (targetPoint - spawnPosition).normalized;
 
-        SpawnBullet(spawnPosition, direction);
+        if (direction.sqrMagnitude < 0.000001f)
+            direction = ray.direction;
+
+        if (!SpawnBullet(spawnPosition, direction))
+            return false;
+
+        if (muzzleFlash != null)
+            muzzleFlash.Play();
+
+        PlayGunSound();
+
+        return true;
     }
 
-    // Shared bullet spawning for regular and burst attacks
-    void SpawnBullet(Vector3 spawnPosition, Vector3 direction)
+    bool SpawnBullet(
+        Vector3 spawnPosition,
+        Vector3 direction
+    )
     {
         GameObject bullet = Instantiate(
             bulletPrefab,
             spawnPosition,
-            Quaternion.LookRotation(direction));
+            Quaternion.LookRotation(direction)
+        );
 
-        // Prevent bullets from colliding with the player
+        BulletProjectile projectile =
+            bullet.GetComponent<BulletProjectile>();
+
+        if (projectile == null)
+        {
+            Debug.LogWarning(
+                "Your Bullet prefab needs a BulletProjectile script!"
+            );
+
+            Destroy(bullet);
+            return false;
+        }
+
+        // Force every child onto the Projectile layer.
+        if (projectileLayer >= 0)
+        {
+            foreach (Transform child in
+                bullet.GetComponentsInChildren<Transform>(true))
+            {
+                child.gameObject.layer = projectileLayer;
+            }
+        }
+
         Collider[] bulletColliders =
             bullet.GetComponentsInChildren<Collider>();
 
         Collider[] playerColliders =
-            transform.root.GetComponentsInChildren<Collider>();
+            playerRoot.GetComponentsInChildren<Collider>();
 
         foreach (Collider bulletCollider in bulletColliders)
         {
@@ -324,22 +542,15 @@ public class GunController : MonoBehaviour
             {
                 Physics.IgnoreCollision(
                     bulletCollider,
-                    playerCollider);
+                    playerCollider
+                );
             }
         }
 
-        BulletProjectile projectile =
-            bullet.GetComponent<BulletProjectile>();
+        projectile.damage = damage;
+        projectile.speed = bulletSpeed;
+        projectile.Launch(direction);
 
-        if (projectile != null)
-        {
-            projectile.damage = damage;
-            projectile.Launch(direction);
-        }
-        else
-        {
-            Debug.LogWarning(
-                "Your Bullet prefab needs a BulletProjectile script!");
-        }
+        return true;
     }
 }

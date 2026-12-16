@@ -165,6 +165,7 @@ MonoBehaviour:
   core: {fileID: 0}
   moveSpeed: 0.5
   stoppingDistance: 0.3
+  coreDamage: 1
   faceCore: 1
   gameManagerScript: {fileID: 0}
 --- !u!114 &7059495908353879379
@@ -195,7 +196,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e94222482222de34d8b43cef04bf34ef, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TargetHealth
-  health: 1
+  health: 50
 --- !u!1001 &3811854031962299532
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -9,7 +9,9 @@ public class EnemyDeathEffect : MonoBehaviour
     public float growMultiplier = 1.8f;
     public Color flashColor = Color.cyan;
 
-    private bool isDying = false;
+    private bool isDying;
+    public bool IsDying => isDying;
+
     private Vector3 originalScale;
     private Renderer[] enemyRenderers;
     private Color[] originalColors;
@@ -21,8 +23,11 @@ public class EnemyDeathEffect : MonoBehaviour
     {
         originalScale = transform.localScale;
 
-        enemyRenderers = GetComponentsInChildren<Renderer>();
-        originalColors = new Color[enemyRenderers.Length];
+        enemyRenderers =
+            GetComponentsInChildren<Renderer>();
+
+        originalColors =
+            new Color[enemyRenderers.Length];
 
         propertyBlock = new MaterialPropertyBlock();
 
@@ -30,16 +35,24 @@ public class EnemyDeathEffect : MonoBehaviour
         {
             originalColors[i] = Color.white;
 
-            Material[] materials = enemyRenderers[i].sharedMaterials;
+            Material[] materials =
+                enemyRenderers[i].sharedMaterials;
 
-            if (materials.Length > 0 && materials[0] != null)
+            if (materials.Length > 0 &&
+                materials[0] != null)
             {
-                if (materials[0].HasProperty("_BaseColor"))
+                Material mat = materials[0];
+
+                if (mat.HasProperty("_BaseColor"))
+                {
                     originalColors[i] =
-                        materials[0].GetColor("_BaseColor");
-                else if (materials[0].HasProperty("_Color"))
+                        mat.GetColor("_BaseColor");
+                }
+                else if (mat.HasProperty("_Color"))
+                {
                     originalColors[i] =
-                        materials[0].GetColor("_Color");
+                        mat.GetColor("_Color");
+                }
             }
         }
     }
@@ -51,7 +64,46 @@ public class EnemyDeathEffect : MonoBehaviour
 
         isDying = true;
 
-        // Notify GameManager of enemy defeat
+        // Stop enemy movement immediately.
+        foreach (EnemyFollowCore movement in
+                 GetComponentsInChildren<EnemyFollowCore>(true))
+        {
+            movement.enabled = false;
+        }
+
+        // Prevent additional damage.
+        foreach (TargetHealth target in
+                 GetComponentsInChildren<TargetHealth>(true))
+        {
+            target.PreventDamage();
+        }
+
+        // Prevent bullets from hitting dead enemies.
+        foreach (Collider col in
+                 GetComponentsInChildren<Collider>(true))
+        {
+            col.enabled = false;
+        }
+
+        // Stop physics movement.
+        foreach (Rigidbody rb in
+                 GetComponentsInChildren<Rigidbody>(true))
+        {
+            if (!rb.isKinematic)
+            {
+                rb.linearVelocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+                rb.isKinematic = true;
+            }
+        }
+
+        if (gameManagerScript == null)
+        {
+            gameManagerScript =
+                FindFirstObjectByType<GameManagerScript>();
+        }
+
+        // Count the enemy defeat exactly once.
         if (gameManagerScript != null)
         {
             gameManagerScript.enemyDefeated();
@@ -63,25 +115,6 @@ public class EnemyDeathEffect : MonoBehaviour
             );
         }
 
-        // Stop enemy movement scripts during the effect
-        MonoBehaviour[] scripts = GetComponents<MonoBehaviour>();
-
-        foreach (MonoBehaviour script in scripts)
-        {
-            if (script != this)
-                script.enabled = false;
-        }
-
-        // Stop physics movement if enemy has a Rigidbody
-        Rigidbody rb = GetComponent<Rigidbody>();
-
-        if (rb != null)
-        {
-            rb.linearVelocity = Vector3.zero;
-            rb.angularVelocity = Vector3.zero;
-            rb.isKinematic = true;
-        }
-
         StartCoroutine(PlayDeathEffect());
     }
 
@@ -89,21 +122,18 @@ public class EnemyDeathEffect : MonoBehaviour
     {
         float elapsed = 0f;
 
-        while (elapsed < effectDuration)
-        {
-            float progress = elapsed / effectDuration;
+        float duration =
+            Mathf.Max(0.01f, effectDuration);
 
-            // Grow larger over time
+        while (elapsed < duration)
+        {
+            float progress =
+                Mathf.Clamp01(elapsed / duration);
+
+            // Grow the zombie during its death effect.
             transform.localScale = Vector3.Lerp(
                 originalScale,
                 originalScale * growMultiplier,
-                progress
-            );
-
-            // Flash brightly, then fade back
-            Color currentColor = Color.Lerp(
-                flashColor,
-                Color.white,
                 progress
             );
 
@@ -114,13 +144,30 @@ public class EnemyDeathEffect : MonoBehaviour
                 if (rend == null)
                     continue;
 
+                Color currentColor = Color.Lerp(
+                    flashColor,
+                    originalColors[i],
+                    progress
+                );
+
                 rend.GetPropertyBlock(propertyBlock);
-                propertyBlock.SetColor("_BaseColor", currentColor);
-                propertyBlock.SetColor("_Color", currentColor);
+
+                propertyBlock.SetColor(
+                    "_BaseColor",
+                    currentColor
+                );
+
+                propertyBlock.SetColor(
+                    "_Color",
+                    currentColor
+                );
+
                 rend.SetPropertyBlock(propertyBlock);
             }
 
-            elapsed += Time.deltaTime;
+            // Continue the death effect during wave pauses.
+            elapsed += Time.unscaledDeltaTime;
+
             yield return null;
         }
 

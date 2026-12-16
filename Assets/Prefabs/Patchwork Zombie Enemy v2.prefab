@@ -165,8 +165,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyFollowCore
   core: {fileID: 0}
-  moveSpeed: 0.5
+  moveSpeed: 0.3
   stoppingDistance: 0.3
+  coreDamage: 2
   faceCore: 1
   gameManagerScript: {fileID: 0}
 --- !u!114 &2231566408827371190
@@ -197,7 +198,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e94222482222de34d8b43cef04bf34ef, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TargetHealth
-  health: 6
+  health: 450
 --- !u!114 &1075489875329353629
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -1,3 +1,4 @@
+
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
@@ -23,7 +24,7 @@ public class AccessShop : MonoBehaviour
     public TMP_Text damageUpgradeText;
     public int damageUpgradeCost = 50;
     public int damageCostIncrease = 25;
-    public float damageBonusPerLevel = 15f;
+    public float damageBonusPerLevel = 5f;
     public int maxDamageLevel = 5;
     private int currentDamageLevel = 0;
 
@@ -32,7 +33,7 @@ public class AccessShop : MonoBehaviour
     public TMP_Text ammoUpgradeText;
     public int ammoUpgradeCost = 50;
     public int ammoCostIncrease = 25;
-    public int ammoBonusPerLevel = 5;
+    public int ammoBonusPerLevel = 2;
     public int maxAmmoLevel = 5;
     private int currentAmmoLevel = 0;
 
@@ -50,13 +51,33 @@ public class AccessShop : MonoBehaviour
     private int initialDamageCost;
     private int initialAmmoCost;
 
+    [ContextMenu("Apply Recommended Balance")]
+    private void ApplyRecommendedBalance()
+    {
+        if (Application.isPlaying)
+        {
+            Debug.LogWarning("Apply balance settings outside Play Mode.");
+            return;
+        }
+#if UNITY_EDITOR
+        UnityEditor.Undo.RecordObject(this, "Apply Shop Balance");
+#endif
+        damageBonusPerLevel = 5f;
+        ammoBonusPerLevel = 2;
+
+#if UNITY_EDITOR
+        UnityEditor.EditorUtility.SetDirty(this);
+        UnityEditor.PrefabUtility.RecordPrefabInstancePropertyModifications(this);
+#endif
+    }
+
     private void Awake()
     {
         initialDamageCost = damageUpgradeCost;
         initialAmmoCost = ammoUpgradeCost;
     }
 
-    private void Start()
+    private void ResolveReferences()
     {
         if (playerCurrency == null)
             playerCurrency = FindFirstObjectByType<PlayerCurrency>();
@@ -64,7 +85,26 @@ public class AccessShop : MonoBehaviour
         if (gunController == null)
             gunController = FindFirstObjectByType<GunController>();
 
+        // Preserve references assigned on either component.
+        if (gunController != null)
+        {
+            if (gunController.basicPlayerModel == null)
+                gunController.basicPlayerModel = basicPlayerModel;
+
+            if (gunController.goldenPlayerModel == null)
+                gunController.goldenPlayerModel = goldenPlayerModel;
+
+            if (gunController.goldenBulletPrefab == null)
+                gunController.goldenBulletPrefab = goldenBulletPrefab;
+        }
+    }
+
+    private void Start()
+    {
+        ResolveReferences();
+
         IsShopOpen = false;
+
         if (shopPanel != null)
             shopPanel.SetActive(false);
 
@@ -80,10 +120,18 @@ public class AccessShop : MonoBehaviour
         RefreshShopUI();
     }
 
-    /// <summary>
-    /// Called by GameManagerScript between waves.
-    /// Keeps the shop open for shopDuration seconds, or until the player clicks Close.
-    /// </summary>
+    private void OnDestroy()
+    {
+        if (damageUpgradeButton != null)
+            damageUpgradeButton.onClick.RemoveListener(BuyDamageUpgrade);
+
+        if (ammoUpgradeButton != null)
+            ammoUpgradeButton.onClick.RemoveListener(BuyAmmoUpgrade);
+
+        if (specialAbilityButton != null)
+            specialAbilityButton.onClick.RemoveListener(BuySpecialAbility);
+    }
+
     public IEnumerator OpenShopForWaveBreak()
     {
         OpenShop();
@@ -103,13 +151,13 @@ public class AccessShop : MonoBehaviour
         }
 
         if (IsShopOpen)
-        {
             CloseShop();
-        }
     }
 
     public void OpenShop()
     {
+        ResolveReferences();
+
         IsShopOpen = true;
 
         if (shopPanel != null)
@@ -143,26 +191,37 @@ public class AccessShop : MonoBehaviour
 
     public void ResetShop()
     {
+        ResolveReferences();
         CloseShop();
 
         currentDamageLevel = 0;
         currentAmmoLevel = 0;
-        specialAbilityUnlocked = false;
         damageUpgradeCost = initialDamageCost;
         ammoUpgradeCost = initialAmmoCost;
+
+        // Reset actual gun stats, cooldowns, ammo, and model.
+        if (gunController != null)
+            gunController.ResetGun();
+
+        specialAbilityUnlocked =
+            gunController != null && gunController.hasSpecialAbility;
 
         RefreshShopUI();
     }
 
     public void BuyDamageUpgrade()
     {
+        if (!IsShopOpen)
+            return;
+
         if (currentDamageLevel >= maxDamageLevel)
         {
             SetFeedback("DAMAGE IS MAXED OUT!");
             return;
         }
 
-        if (playerCurrency == null || gunController == null) return;
+        if (playerCurrency == null || gunController == null)
+            return;
 
         if (playerCurrency.SpendCurrency(damageUpgradeCost))
         {
@@ -181,13 +240,17 @@ public class AccessShop : MonoBehaviour
 
     public void BuyAmmoUpgrade()
     {
+        if (!IsShopOpen)
+            return;
+
         if (currentAmmoLevel >= maxAmmoLevel)
         {
             SetFeedback("AMMO CAPACITY IS MAXED OUT!");
             return;
         }
 
-        if (playerCurrency == null || gunController == null) return;
+        if (playerCurrency == null || gunController == null)
+            return;
 
         if (playerCurrency.SpendCurrency(ammoUpgradeCost))
         {
@@ -206,13 +269,18 @@ public class AccessShop : MonoBehaviour
 
     public void BuySpecialAbility()
     {
-        if (specialAbilityUnlocked)
+        if (!IsShopOpen)
+            return;
+
+        if (specialAbilityUnlocked ||
+            (gunController != null && gunController.hasSpecialAbility))
         {
             SetFeedback("GOLDEN GUN IS ALREADY UNLOCKED!");
             return;
         }
 
-        if (playerCurrency == null || gunController == null) return;
+        if (playerCurrency == null || gunController == null)
+            return;
 
         if (playerCurrency.SpendCurrency(specialAbilityCost))
         {
@@ -232,14 +300,16 @@ public class AccessShop : MonoBehaviour
     {
         if (damageUpgradeText != null)
         {
-            damageUpgradeText.text = currentDamageLevel >= maxDamageLevel
+            damageUpgradeText.text =
+                currentDamageLevel >= maxDamageLevel
                 ? "DAMAGE\n<color=#7CFF6B>MAXED OUT</color>"
                 : $"DAMAGE +{damageBonusPerLevel}\n<size=75%>LV. {currentDamageLevel}/{maxDamageLevel}</size>\n<color=#FFEA00>${damageUpgradeCost}</color>";
         }
 
         if (ammoUpgradeText != null)
         {
-            ammoUpgradeText.text = currentAmmoLevel >= maxAmmoLevel
+            ammoUpgradeText.text =
+                currentAmmoLevel >= maxAmmoLevel
                 ? "MAX AMMO\n<color=#5CD1FF>MAXED OUT</color>"
                 : $"MAX AMMO +{ammoBonusPerLevel}\n<size=75%>LV. {currentAmmoLevel}/{maxAmmoLevel}</size>\n<color=#FFEA00>${ammoUpgradeCost}</color>";
         }
@@ -252,13 +322,16 @@ public class AccessShop : MonoBehaviour
         }
 
         if (damageUpgradeButton != null)
-            damageUpgradeButton.interactable = currentDamageLevel < maxDamageLevel;
+            damageUpgradeButton.interactable =
+                currentDamageLevel < maxDamageLevel;
 
         if (ammoUpgradeButton != null)
-            ammoUpgradeButton.interactable = currentAmmoLevel < maxAmmoLevel;
+            ammoUpgradeButton.interactable =
+                currentAmmoLevel < maxAmmoLevel;
 
         if (specialAbilityButton != null)
-            specialAbilityButton.interactable = !specialAbilityUnlocked;
+            specialAbilityButton.interactable =
+                !specialAbilityUnlocked;
     }
 
     private void SetFeedback(string message)
